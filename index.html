@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b161d">
+<title>PiPER 抓放实验 | 从仿真示范到未见物体</title>
+<meta name="description" content="浏览 PiPER 双臂工位的 4,400 条仿真示范、场景随机化、π0.5 全量微调与未见物体抓放评测。">
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=8">
+<link rel="preload" href="media/poster.webp" as="image">
+<script defer src="summary.js?v=8"></script>
+<script defer src="main.js?v=8"></script>
+</head>
+<body>
+<header><div class="wrap headerin"><a href="#overview" class="brand"><img src="mark.svg" width="36" height="36" alt="">PiPER <b>LAB</b></a>
+<nav aria-label="章节"><a href="#overview" class="active">项目概览</a><a href="#collection">示范数据</a><a href="#randomization">域随机化</a><a href="#training">模型训练</a><a href="#evaluation">仿真评测</a></nav>
+<a class="protocol" href="#notes"><span class="book"></span>实验说明</a></div></header>
+<main>
+<section id="overview" class="hero">
+ <div class="film">
+ <img id="poster" alt="" src="media/poster.webp"><video id="film" muted playsinline loop preload="metadata" poster="media/poster.webp" aria-label="第 14 号示范回放，左臂抓起橙汁饮料瓶并放入浅篮"></video>
+ <div class="shade"></div>
+ </div>
+ <div class="wrap heroInner">
+ <div class="lead">
+ <div class="label">Real to Sim &nbsp; / &nbsp; Isaac Sim</div>
+ <h1>PiPER 双臂抓放<br><em>仿真泛化实验</em></h1>
+ <p>用 22 种商品的纯仿真示范微调 π0.5，再换上训练时没见过的物体，检验机械臂能否抓起、转运并松爪入篮。</p>
+ <div class="actions"><a href="#evaluation" class="solid"><i class="baricon"></i>查看评测结果</a><a href="#collection" class="outline">浏览训练数据</a></div>
+ </div>
+ <div class="player">
+ <div id="cams" class="switch"><button data-cam="scene" class="on">全景</button><button data-cam="top">顶视</button><button data-cam="left">左腕</button><button data-cam="right">右腕</button></div>
+ <div class="timeline"><button id="play" aria-label="播放示范" class="play"></button><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="示范回放进度"><span id="clock">0.00 / 9.75 s</span><button id="expand" aria-label="全屏查看"></button></div>
+ <div id="filmInfo">示范 0014 · 橙汁饮料瓶 · 同一轨迹的全景重放</div>
+ </div></div>
+</section>
+<div class="numbers"><div class="wrap facts">
+ <div><strong>4,400</strong><span>成功示范 · 每种 200 条</span></div><div><strong>70<small>%</small></strong><span>外观随机化 · 3,080 条</span></div><div><a href="#evaluation" id="tenfact"><strong>67.0<small>%</small></strong><span>10 件 × 30 次 · 入篮 201 / 300</span></a></div><div><a href="#many" id="manyfact"><strong>500</strong><span>件新物体 · 各测 1 次</span></a></div>
+</div></div>
+<div id="loaderror" role="alert" hidden></div>
+<section id="collection" class="block wrap">
+ <div class="intro"><div><div class="label">Demonstrations</div><h2>示范数据与资产</h2></div><p>每次桌上放一件商品和一个浅篮。规划器根据可达性和避碰结果选一只手臂，另一只保持待机。每种商品有 60 条默认外观和 140 条随机外观示范。</p></div>
+ <div class="tools" id="inventory"></div><div id="products" class="productgrid"></div>
+ <div id="assetline"></div>
+ <div class="distribution">
+ <div class="disthead"><div class="row"><h3>采集位置分布</h3><button class="link" id="collectcsv">下载示范分布 CSV</button></div><div class="switch" id="pointmode"><button class="on" data-type="object">物体</button><button data-type="basket">篮子</button><button data-type="both">对应摆放</button></div></div>
+ <div class="twocol"><div><div class="scatter"><canvas id="scatter" role="img" aria-label="物体和目标篮子的工位位置分布"></canvas><div class="tip" id="pointtip" hidden></div></div><div class="row dim small"><span><i class="dot"></i>左臂执行</span><span><i class="dot blue"></i>右臂执行</span><span>工位坐标 · 厘米</span></div></div>
+ <aside id="pointinfo"></aside></div>
+ </div>
+ <p class="footnote">采集采用 800 Hz 物理仿真、100 Hz 插值和 20 Hz 控制。先验证物理轨迹，再回放渲染顶视、左腕与右腕三路 1280 × 720 画面，共 2,704,239 帧。累计 901,413 个控制步，约 12.52 小时。全景视角仅用于展示。</p>
+</section>
+<section id="randomization" class="block tint"><div class="wrap">
+ <div class="intro"><div><div class="label">Domain randomization</div><h2>域随机化样本库</h2></div><p>所有 4,400 条都改变了摆放和物理参数，其中 3,080 条还改变外观与成像。选择一项查看实际采样分布和对应的示范帧。相机内参与安装外参保持固定。</p></div>
+ <div id="drtabs" class="tabs"></div>
+ <div id="drpanel"></div>
+ <div id="compare">
+  <div class="disthead">
+   <h3>同一帧，换 24 套外观</h3>
+   <div class="switch" id="angle"><button data-angle="top" class="on">顶视</button><button data-angle="left">左腕</button><button data-angle="right">右腕</button></div>
+  </div>
+  <p class="dim">拖动分隔线，对比同一相机下的默认外观和随机外观。机械臂、商品和篮子固定在示范 0014 的第 19 帧。</p>
+  <div class="comparegrid">
+   <div class="wipe" id="wipe">
+    <img loading="lazy" id="before" alt="默认外观的固定场景"><img loading="lazy" id="after" alt="随机外观的同一场景">
+    <span class="orig">默认</span><span class="change">随机</span><i aria-hidden="true"></i>
+    <input id="divider" type="range" min="0" max="100" value="41" aria-label="左右拖动对比外观">
+   </div>
+   <div class="choices">
+    <div class="disthead"><h4>选择外观组合</h4><span id="lookID" class="dim small"></span></div>
+    <div id="thumbnails"></div>
+    <dl id="lookValues"></dl>
+   </div>
+  </div>
+  <p class="footnote">这组图片用于检查渲染，未计入 4,400 条训练示范。每套外观会同时改变多项参数。</p>
+ </div>
+
+</div></section>
+<section id="training" class="block wrap">
+ <div class="intro"><div><div class="label">Full fine-tuning</div><h2>π0.5 全量微调</h2></div><p id="trainintro"></p></div>
+ <div id="trainingStats"></div>
+ <div class="chartbox">
+ <div class="disthead"><div><h3 id="chartname">动作损失 Loss</h3><p class="small dim" id="pointcount"></p></div><div class="row"><div class="switch" id="metric"><button class="on" data-metric="loss">Loss</button><button data-metric="lr">学习率</button></div><select aria-label="纵轴刻度" id="scale"><option value="log">对数轴</option><option value="linear">线性轴</option></select></div></div>
+ <div class="forkline">
+ <span><i class="keyline"></i>当前训练 · 从 4,508 步调整学习率</span>
+ <span id="lrKey" hidden>蓝色为主干，绿色为动作头，紫色为时间编码</span>
+ </div>
+ <div id="plot"><svg role="img" aria-label="训练曲线" id="curve"></svg><div class="tip" id="traintip" hidden></div></div>
+ <div class="disthead"><div id="lossexplain" class="small dim"></div><button class="link" id="traincsv">下载训练曲线 CSV</button></div>
+ </div>
+ <h3 class="minor">检查点记录</h3>
+ <div id="cps"></div>
+ <h3 class="minor">训练配置</h3>
+ <dl id="hparams" class="params"></dl>
+</section>
+<section id="evaluation" class="block tint"><div class="wrap">
+ <div class="intro"><div><div class="label">Closed-loop evaluation</div><h2>未见物体抓放评测</h2></div><p>每个检查点都在相同的 800 个初态下评测。每次只给一件物体，指令始终是把它放进篮子。这里的“未见”相对于本轮微调的 22 种商品。</p></div>
+ <div class="chartbox" id="checkpointCompare">
+  <div class="disthead"><div><h3>各权重的入篮率和失败构成</h3><p class="small dim" id="evalProgress"></p></div><div id="reviewToggle" class="switch"><button data-mode="placed" class="on" aria-pressed="true">复核后</button><button data-mode="raw" aria-pressed="false">原判</button></div></div>
+  <div class="outcome-key"><span>成功入篮</span><span>拿起未放入</span><span>没拿起来</span></div>
+  <div id="evalHistory"></div>
+  <div class="disthead statsfoot"><p id="evalMethod" class="footnote"></p><button class="link" id="pairedCSV">下载复核汇总 CSV</button></div>
+ </div>
+ <div class="chartbox" id="groupSummary">
+  <div class="disthead">
+   <div><h3>按物体和类别对比</h3><p id="groupLabel" class="small dim"></p></div>
+   <button class="link" id="categoryCSV">下载分类明细 CSV</button>
+  </div>
+  <p class="footnote">每次评测只计入一项。先判断是否成功入篮。未入篮时，物体底部连续 5 个控制帧高于桌面 30 毫米计为「拿起未放入」，其余计为「没拿起来」。</p>
+  <div class="group-heading"><h4>10 件未见物体</h4><span>每件 30 个摆放 · 每个权重 300 次</span></div>
+  <div id="multiGroups"></div>
+  <div class="group-heading"><h4>500 件未见物体</h4><span>6 个类别 · 每件 1 个摆放 · 每个权重 500 次</span></div>
+  <div id="manyGroups"></div>
+ </div>
+ <div class="chartbox" id="weightStats">
+  <div class="disthead">
+   <h3>抬升、外观与耗时</h3>
+   <div class="switch" id="bench" role="group" aria-label="选择评测组">
+    <button data-suite="multi" class="on" aria-pressed="true">10 件 × 30 次</button>
+    <button data-suite="many" aria-pressed="false">500 件 × 1 次</button>
+   </div>
+  </div>
+  <div id="detailStats" aria-live="polite"></div>
+  <p class="footnote">失败按是否达到持续抬升标准分成两类。成功用时取入篮成功试次的仿真时间中位数。默认和随机两列分别统计各自外观下的入篮率。</p>
+
+ </div>
+ <p class="footnote">每次预测 30 步，执行前 15 步，限时 60 秒，松爪后在篮内保持 0.5 秒才算入篮。</p>
+</div></section>
+<section class="block wrap" id="notes">
+<div class="intro"><div><div class="label">Methods &amp; sources</div><h2>实验说明与来源</h2></div><p>本页展示 PiPER 自建工位的仿真记录。任务沿用影溯的单物体入篮设定，替代资产、渲染器和工位存在差异。结果不能直接换算成影溯公开基准或真机成功率。</p></div>
+<div class="notesgrid">
+<div><h3>评测口径</h3><p>抬升指物体底部连续 5 个控制帧高于桌面 30 毫米，仅用于区分失败阶段。机械臂接触或篮子移动会记作警告，按公开入篮判据不自动否决。仿真保护终止按失败计。</p><p>默认外观和随机外观使用不同摆放，组间差异不能单独归因于视觉随机化。训练曲线来自日志快照，评测只对应有完整闭环记录的权重。</p></div>
+<div><h3>公开资产与协议</h3><p><a href="https://github.com/inspatio/InSpatio-R2S2R/blob/4a076bbc238db27791240d719d78ae33aec5048a/src/r2s2r/eval/README.md">影溯评测协议</a> · <a href="https://github.com/inspatio/InSpatio-R2S2R/blob/4a076bbc238db27791240d719d78ae33aec5048a/docs/InSpatio-R2S2R.pdf">技术报告表 13</a></p><p><a href="https://huggingface.co/datasets/inspatio/R2S2R">InSpatio R2S2R V1.0</a> 提供训练商品、物性和预览。<a href="https://huggingface.co/datasets/nvidia/simready-assets">NVIDIA SimReady</a> 提供替代商品网格。两者按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 署名。展示图经视角选取和压缩，部分模型调整尺寸、组合及碰撞体。</p></div>
+</div>
+</section></main>
+<footer><div class="wrap row"><a class="brand" href="#overview"><img src="mark.svg" width="30" alt="">PiPER <b>LAB</b></a><span>Isaac Sim &nbsp; / &nbsp; StarVLA &nbsp; / &nbsp; π0.5</span></div></footer>
+<dialog id="modal"><div class="disthead"><h3 id="mtitle"></h3><button class="x" aria-label="关闭" id="close">×</button></div><div id="mcontent"></div></dialog>
+</body></html>
