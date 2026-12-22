@@ -335,28 +335,36 @@ $('pairedCSV').onclick=()=>{
  }
  downloadRows('checkpoint_summary',rows)
 };
+let liveBusy=false,lastLiveBody='';
 async function syncHistory(){
- const endpoint='data/live.json?v='+Math.floor(Date.now()/60000);
- const res=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)});
- if(res.status!==200)return;
- const info=await res.json();
- if(info.training?.forkStep!==4508||info.version<=paired.version||!info.runs?.length||info.training.step<T.step)return;
- paired=info;
- if(!T||info.training.step!==T.step||info.training.checkpoints.filter(c=>c.saved).length!==T.checkpoints.length)initTraining(info.training);
- renderHistory()
+ if(liveBusy||document.hidden)return;
+ liveBusy=true;
+ const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
+ try{
+   const endpoint='data/live.json?v='+Math.floor(Date.now()/60000);
+   const res=await fetch(endpoint,{cache:'no-store',signal:abort.signal});
+   if(!res.ok)return;
+   const body=await res.text();
+   if(body===lastLiveBody)return;
+   const info=JSON.parse(body);
+   if(info.training?.forkStep!==4508||!Number.isSafeInteger(info.version)||info.version<paired.version||
+      !Array.isArray(info.runs)||info.runs.length<paired.runs.length||info.training.step<T.step)return;
+   paired=info;
+   initTraining(info.training);
+   renderHistory();
+   lastLiveBody=body
+ }catch(err){console.warn('暂时无法刷新，保留上次结果',err.name)}
+ finally{clearTimeout(timeout);liveBusy=false}
 }
 async function startHistory(){
  const [base,training,shared,index]=await Promise.all([io('baseline'),io('training'),io('shared-4508'),io('layouts')]);
  layouts=index;
  paired.runs=[base,shared];
  initTraining(training);renderHistory();
- try{await syncHistory()}catch{}
- if(paired.runs.length<6){
-   const timer=setInterval(async()=>{
-     if(!document.hidden)try{await syncHistory()}catch{}
-     if(paired.runs.length===6)clearInterval(timer)
-   },75000)
- }
+ await syncHistory();
+ setInterval(syncHistory,60000);
+ document.addEventListener('visibilitychange',syncHistory);
+ window.addEventListener('pageshow',e=>{if(e.persisted)syncHistory()})
 }
 
 function navigateSummary(){
